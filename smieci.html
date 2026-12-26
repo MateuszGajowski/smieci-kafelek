@@ -2,19 +2,52 @@
 <html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{width:100%;height:100%;overflow:hidden;background:#fff;color:#000;font-family:Arial,Helvetica,sans-serif}
-body{display:flex;flex-direction:column;padding:3vmin;gap:2vmin;border:1.5vmin solid #000}
+html,body{width:100%;height:100%;overflow:hidden;color:#000;font-family:Arial,Helvetica,sans-serif}
+body{display:flex;flex-direction:column;padding:6vmin 7vmin;gap:2vmin}
+canvas{position:fixed;inset:0;width:100%;height:100%;z-index:-1}
+html{background:#f7f1de}body{background:transparent}
+h1,h2,li.none{text-shadow:0 0 1.5vmin #fff9e8,0 0 1.5vmin #fff9e8,0 0 3vmin #fff9e8}
 h1{font-size:9vmin;text-align:center}
-section{flex:1;border-top:.8vmin solid #000;padding-top:2vmin;min-height:0}
+section{flex:1;border-top:.8vmin solid #2f4156;padding-top:2vmin;min-height:0}
 h2{font-size:8vmin;margin-bottom:1.5vmin}
 ul{list-style:none;display:flex;flex-wrap:wrap;gap:1.5vmin}
 li{font-size:9vmin;font-weight:bold;padding:1vmin 2.5vmin;border-radius:2vmin;background:#000;color:#fff}
 li.none{background:none;color:#000;font-weight:normal;padding-left:0}
 </style></head><body>
+<canvas id="bg"></canvas>
 <h1>Wywóz śmieci</h1>
 <section><h2 id="h0">Dziś</h2><ul id="d0"><li class="none">wczytuję…</li></ul></section>
 <section><h2 id="h1">Jutro</h2><ul id="d1"><li class="none">wczytuję…</li></ul></section>
 <script>
+// Pastelowe tło: impastowe pociągnięcia pędzla (zawsze te same, bez plików graficznych)
+function paint(){
+  const c=document.getElementById("bg"), W=c.width=innerWidth*2, H=c.height=innerHeight*2, g=c.getContext("2d"), u=Math.min(W,H)/100;
+  let seed=7; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  const pick=a=>a[Math.floor(rnd()*a.length)];
+  const stroke=(x,y,len,w,a,color)=>{
+    const dx=Math.cos(a)*len, dy=Math.sin(a)*len, bend=(rnd()-.5)*w*1.5;
+    g.lineCap="round";
+    const line=(off,width,col,alpha)=>{g.globalAlpha=alpha;g.strokeStyle=col;g.lineWidth=width;g.beginPath();
+      g.moveTo(x,y+off);g.quadraticCurveTo(x+dx/2,y+dy/2+bend+off,x+dx,y+dy+off);g.stroke();};
+    line(w*.12,w,"#5d7590",.18); line(0,w,color,.92);
+    for(let i=0;i<5;i++)line((rnd()-.5)*w*.8,w*.07,rnd()<.6?"#ffffff":"#8aa3bd",.35);
+    g.globalAlpha=1;
+  };
+  g.fillStyle="#f7f1de"; g.fillRect(0,0,W,H);
+  const SKY=["#bcd9ea","#a9cbe3","#cfe6ee","#c4e3d8","#dbeef0","#b9d3ee"], WARM=["#fdf0c4","#fbe0c8","#f6d5dc","#fff8e6"];
+  for(let y=4*u;y<H-3*u;y+=4.2*u)
+    for(let x=3*u;x<W-10*u;x+=11*u)
+      stroke(x+(rnd()-.5)*6*u,y+(rnd()-.5)*3*u,(9+rnd()*12)*u,(4+rnd()*3)*u,(rnd()-.5)*.35,pick(rnd()<.82?SKY:WARM));
+  // ręcznie malowana ramka
+  g.strokeStyle="#2f4156"; g.lineCap="round";
+  for(let k=0;k<3;k++){ g.lineWidth=(k?0.6:1.6)*u; g.globalAlpha=k?0.5:1; g.beginPath();
+    const m=2.6*u, j=()=>(rnd()-.5)*1.4*u, pts=[[m,m],[W-m,m],[W-m,H-m],[m,H-m],[m,m]];
+    g.moveTo(pts[0][0]+j(),pts[0][1]+j());
+    for(let i=1;i<pts.length;i++){const [ax,ay]=pts[i-1],[bx,by]=pts[i];g.quadraticCurveTo((ax+bx)/2+j(),(ay+by)/2+j(),bx+j(),by+j());}
+    g.stroke(); }
+  g.globalAlpha=1;
+}
+paint(); addEventListener("resize",paint);
 // Ustawienia z adresu: smieci.html#miasto=Gdańsk&ulica=Nazwa&numer=1&zabudowa=jednorodzinna
 const P=new URLSearchParams(location.hash.slice(1));
 const CITY=P.get("miasto")||"Gdańsk", STREET=P.get("ulica")||"", NUMBER=P.get("numer")||"1";
