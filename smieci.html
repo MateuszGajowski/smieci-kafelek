@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:#fff;color:#000;font-family:Arial,Helvetica,sans-serif}
+body{display:flex;flex-direction:column;padding:3vmin;gap:2vmin;border:1.5vmin solid #000}
+h1{font-size:9vmin;text-align:center}
+section{flex:1;border-top:.8vmin solid #000;padding-top:2vmin;min-height:0}
+h2{font-size:8vmin;margin-bottom:1.5vmin}
+ul{list-style:none;display:flex;flex-wrap:wrap;gap:1.5vmin}
+li{font-size:9vmin;font-weight:bold;padding:1vmin 2.5vmin;border-radius:2vmin;background:#000;color:#fff}
+li.none{background:none;color:#000;font-weight:normal;padding-left:0}
+</style></head><body>
+<h1>Wywóz śmieci</h1>
+<section><h2 id="h0">Dziś</h2><ul id="d0"><li class="none">wczytuję…</li></ul></section>
+<section><h2 id="h1">Jutro</h2><ul id="d1"><li class="none">wczytuję…</li></ul></section>
+<script>
+// Ustawienia z adresu: smieci.html#miasto=Gdańsk&ulica=Nazwa&numer=1&zabudowa=jednorodzinna
+const P=new URLSearchParams(location.hash.slice(1));
+const CITY=P.get("miasto")||"Gdańsk", STREET=P.get("ulica")||"", NUMBER=P.get("numer")||"1";
+const GROUP="Zabudowa "+(P.get("zabudowa")||"jednorodzinna");
+const APP=P.get("app")??(CITY==="Gdańsk"?"gdansk":"");
+const TYPES={"RESZTKOWE":["Resztkowe","#222"],"BIO":["Bio","#7a4a12"],"METALE I TWORZYWA SZTUCZNE":["Metale i plastik","#c99700"],
+"PAPIER":["Papier","#0a55b0"],"SZKŁO":["Szkło","#157a2e"]};
+async function call(action,p){
+  const body=new URLSearchParams({funcVersion:3,appVersion:107,systemId:1,clientId:"a1b2c3d4e5f6a7b8",lng:"pl",...(APP&&{customApp:APP}),action,...p});
+  const r=await fetch("https://ecoharmonogram.pl/api/api.php",{method:"POST",body});
+  return JSON.parse((await r.text()).replace(/^\uFEFF/,""));
+}
+function day(offset){
+  const now=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Warsaw"}).format(new Date());
+  const d=new Date(now+"T12:00:00Z"); d.setUTCDate(d.getUTCDate()+offset); return d;
+}
+async function load(){
+  const days=[day(0),day(1)];
+  days.forEach((d,i)=>document.getElementById("h"+i).textContent=(i?"Jutro":"Dziś")+" · "+
+    d.toLocaleDateString("pl-PL",{weekday:"short",day:"numeric",month:"numeric",timeZone:"UTC"}));
+  const town=(await call("getTowns",{townName:CITY})).towns.find(t=>t.name===CITY);
+  if(!STREET||!town)throw new Error("brak miasta lub ulicy");
+  const TOWN=town.id;
+  const periods=(await call("getSchedulePeriods",{townId:TOWN})).schedulePeriods;
+  for(let i=0;i<2;i++){
+    const d=days[i], iso=d.toISOString().slice(0,10), list=document.getElementById("d"+i);
+    const sp=periods.find(p=>p.startDate<=iso&&iso<=p.endDate);
+    let items=null;
+    if(sp){
+      const found=(await call("getStreets",{townId:TOWN,streetName:STREET,number:NUMBER,schedulePeriodId:sp.id,groupId:1,choosedStreetIds:""})).streets
+        .filter(s=>s.name===STREET&&(!s.g1||s.g1===GROUP));
+      if(found.length){
+        items=[];
+        for(const id of found.flatMap(s=>s.id.split(","))){
+          const x=await call("getSchedules",{streetId:id,schedulePeriodId:sp.id});
+          for(const s of x.schedules){
+            if(+s.year&&+s.year!==d.getUTCFullYear())continue;
+            if(+s.month!==d.getUTCMonth()+1||!s.days.split(";").map(Number).includes(d.getUTCDate()))continue;
+            const name=x.scheduleDescription.find(t=>t.id===s.scheduleDescriptionId).name;
+            if(!name.startsWith("TERMINY")&&!items.includes(name))items.push(name);
+          }
+        }
+      }
+    }
+    list.replaceChildren(...(items&&items.length?items:[items?"nic nie wywożą":"brak harmonogramu"]).map(n=>{
+      const li=document.createElement("li");
+      if(!items||!items.length){li.className="none";li.textContent=n;return li;}
+      const [label,color]=TYPES[n]||[n,"#222"]; li.textContent=label; li.style.background=color; return li;
+    }));
+  }
+}
+addEventListener("hashchange",()=>location.reload());
+load().catch(()=>document.querySelectorAll("ul").forEach(u=>u.innerHTML='<li class="none">błąd: sprawdź adres</li>'));
+</script></body></html>
