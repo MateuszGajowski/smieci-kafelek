@@ -52,6 +52,7 @@ paint(); addEventListener("resize",paint);
 const P=new URLSearchParams(location.hash.slice(1));
 const CITY=P.get("miasto")||"Gdańsk", STREET=P.get("ulica")||"", NUMBER=P.get("numer")||"1";
 const GROUP="Zabudowa "+(P.get("zabudowa")||"jednorodzinna");
+const FAKE=P.get("data")||""; // test: data=RRRR-MM-DD
 const APP=P.get("app")??(CITY==="Gdańsk"?"gdansk":"");
 const TYPES={"RESZTKOWE":["Resztkowe","#222"],"BIO":["Bio","#7a4a12"],"METALE I TWORZYWA SZTUCZNE":["Metale i plastik","#c99700"],
 "PAPIER":["Papier","#0a55b0"],"SZKŁO":["Szkło","#157a2e"]};
@@ -62,7 +63,7 @@ async function call(action,p){
 }
 function day(offset){
   const now=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Warsaw"}).format(new Date());
-  const d=new Date(now+"T12:00:00Z"); d.setUTCDate(d.getUTCDate()+offset); return d;
+  const d=new Date((/^\d{4}-\d{2}-\d{2}$/.test(FAKE)?FAKE:now)+"T12:00:00Z"); d.setUTCDate(d.getUTCDate()+offset); return d;
 }
 async function load(){
   const days=[day(0),day(1)];
